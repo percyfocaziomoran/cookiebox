@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cookie Box Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- LOGIN / ACCOUNT SCREEN -->
+<div id="authScreen" class="auth" hidden>
+  <div class="auth-card">
+    <h1>🍪 Cookie Box Planner</h1>
+
+    <form id="loginForm" class="auth-form">
+      <p class="meta">Log in to see your plan on any device.</p>
+      <label>Email</label><input name="email" type="email" autocomplete="username" required>
+      <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" style="width:100%;margin-top:16px">Log in</button>
+      <button type="button" class="linkbtn" data-show="forgotForm">Forgot your password?</button>
+    </form>
+
+    <form id="forgotForm" class="auth-form" hidden>
+      <p class="meta">Enter your email and we'll send you a link to reset your password.</p>
+      <label>Email</label><input name="email" type="email" required>
+      <button class="btn" style="width:100%;margin-top:16px">Send reset link</button>
+      <button type="button" class="linkbtn" data-show="loginForm">Back to log in</button>
+    </form>
+
+    <form id="setPasswordForm" class="auth-form" hidden>
+      <p class="meta" id="setPasswordIntro">Choose a password for your account.</p>
+      <label>New password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <label>Confirm password</label><input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn" style="width:100%;margin-top:16px">Save password</button>
+    </form>
+
+    <div id="authMsg" class="auth-msg" hidden></div>
+  </div>
+</div>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap">
+    <div class="userbar">
+      <span id="syncStatus" class="sync"></span>
+      <span id="userEmail"></span>
+      <button class="linkbtn light" onclick="logout()">Log out</button>
+    </div>
+    <h1>🍪 Cookie Box Planner</h1>
+    <p>Who's getting a box, what's going in it, and what it'll take to bake.</p>
+    <nav>
+      <button data-tab="recipients" class="active">Recipients</button>
+      <button data-tab="cookies">Cookies</button>
+      <button data-tab="summary">Bake plan</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- RECIPIENTS -->
+  <section id="recipients" class="active">
+    <div class="bar">
+      <h2>Recipients</h2>
+      <button class="btn" onclick="openRecipient()">+ Add recipient</button>
+    </div>
+    <div id="recipientList" class="grid"></div>
+  </section>
+
+  <!-- COOKIES -->
+  <section id="cookies">
+    <div class="bar">
+      <h2>Cookies</h2>
+      <button class="btn" onclick="openCookie()">+ Add cookie</button>
+    </div>
+    <div id="cookieList" class="grid"></div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="summary">
+    <div class="bar">
+      <h2>Bake plan</h2>
+      <div class="tools">
+        <button class="btn ghost small" onclick="exportData()">Export backup</button>
+        <button class="btn ghost small" onclick="document.getElementById('importFile').click()">Import backup</button>
+        <input type="file" id="importFile" accept="application/json" hidden onchange="importData(event)">
+      </div>
+    </div>
+    <div id="summaryBody"></div>
+  </section>
+</main>
+
+<!-- Cookie dialog -->
+<dialog id="cookieDlg">
+  <form class="dlg" method="dialog" onsubmit="saveCookie(event)">
+    <h3 id="cookieDlgTitle">Add cookie</h3>
+    <label>Cookie name</label>
+    <input name="name" required placeholder="e.g. Gingerbread men">
+    <label>Original recipe (link or source)</label>
+    <input name="source" placeholder="https://… or 'Granny's notebook'">
+    <div class="row3">
+      <div><label>Prep (mins)</label><input name="prep" type="number" min="0" step="1"></div>
+      <div><label>Bake (mins)</label><input name="bake" type="number" min="0" step="1"></div>
+      <div><label>Chill / rest (mins)</label><input name="rest" type="number" min="0" step="1"></div>
+    </div>
+    <div class="row">
+      <div><label>Cookies per batch</label><input name="yield" type="number" min="1" step="1" placeholder="24"></div>
+      <div><label>Ingredient cost per batch (€)</label><input name="batchCost" type="number" min="0" step="0.01" placeholder="8.50"></div>
+    </div>
+    <div class="hint" id="perCookieHint"></div>
+    <label>Modifications to the original recipe</label>
+    <textarea name="mods" placeholder="e.g. Brown the butter, swap half the flour for oat flour, add orange zest, bake 2 mins less"></textarea>
+    <label>Other notes</label>
+    <textarea name="notes" style="min-height:50px" placeholder="Storage, allergens, decorating…"></textarea>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" onclick="cookieDlg.close()">Cancel</button>
+      <button class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Recipient dialog -->
+<dialog id="recipientDlg">
+  <form class="dlg" method="dialog" onsubmit="saveRecipient(event)">
+    <h3 id="recipientDlgTitle">Add recipient</h3>
+    <div class="row">
+      <div><label>Name</label><input name="name" required placeholder="e.g. Aunt Maeve"></div>
+      <div><label>Status</label>
+        <select name="status">
+          <option value="planning">Planning</option>
+          <option value="packed">Packed</option>
+          <option value="delivered">Delivered</option>
+        </select>
+      </div>
+    </div>
+    <label>Delivery / address / when</label>
+    <input name="delivery" placeholder="Dropping round on the 22nd">
+    <label>Cookies in their box</label>
+    <div id="pickList"></div>
+    <label>Notes (allergies, preferences…)</label>
+    <textarea name="notes" style="min-height:50px" placeholder="No nuts!"></textarea>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" onclick="recipientDlg.close()">Cancel</button>
+      <button class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+</div><!-- /#app -->
+
+<script src="app.js"></script>
+</body>
+</html>
