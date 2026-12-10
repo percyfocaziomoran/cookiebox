@@ -1,0 +1,15 @@
+{
+  // Must match your Worker's name in Cloudflare (Workers & Pages).
+  "name": "cookiebox",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // The website files
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+
+  // Where accounts and plans are stored.
+  // Paste the ID of your "cookie-box-plans" namespace (Storage & Databases → KV).
+  "kv_namespaces": [
+    { "binding": "PLANS", "id": "5563a791459a4e78969c246fb056c0b3" }
+  ]
+}
