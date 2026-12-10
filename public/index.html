@@ -88,8 +88,8 @@
 </main>
 
 <!-- Cookie dialog -->
-<dialog id="cookieDlg">
-  <form class="dlg" method="dialog" onsubmit="saveCookie(event)">
+<div id="cookieDlg" class="modal" role="dialog" aria-modal="true" hidden>
+  <form class="dlg" onsubmit="saveCookie(event)">
     <h3 id="cookieDlgTitle">Add cookie</h3>
     <label>Cookie name</label>
     <input name="name" required placeholder="e.g. Gingerbread men">
@@ -114,11 +114,11 @@
       <button class="btn">Save</button>
     </div>
   </form>
-</dialog>
+</div>
 
 <!-- Recipient dialog -->
-<dialog id="recipientDlg">
-  <form class="dlg" method="dialog" onsubmit="saveRecipient(event)">
+<div id="recipientDlg" class="modal" role="dialog" aria-modal="true" hidden>
+  <form class="dlg" onsubmit="saveRecipient(event)">
     <h3 id="recipientDlgTitle">Add recipient</h3>
     <div class="row">
       <div><label>Name</label><input name="name" required placeholder="e.g. Aunt Maeve"></div>
@@ -141,7 +141,7 @@
       <button class="btn">Save</button>
     </div>
   </form>
-</dialog>
+</div>
 
 </div><!-- /#app -->
 

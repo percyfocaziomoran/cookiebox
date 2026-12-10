@@ -45,8 +45,10 @@ td.num,th.num{text-align:right}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
 .kpi b{display:block;font-family:Fraunces,serif;font-size:28px}
 .kpi span{color:var(--muted);font-size:13px}
-dialog{border:0;border-radius:18px;padding:0;max-width:560px;width:calc(100% - 24px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
-dialog::backdrop{background:rgba(43,33,27,.45)}
+/* Pop-up forms (a plain overlay, so they work the same in every browser) */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(43,33,27,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow-y:auto}
+.modal .dlg{background:var(--card);border-radius:18px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto}
+body.modal-open{overflow:hidden}
 .dlg{padding:22px}
 .dlg h3{font-family:Fraunces,serif;margin:0 0 14px;font-size:22px}
 label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:10px 0 4px}

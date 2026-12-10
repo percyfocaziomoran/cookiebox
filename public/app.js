@@ -45,6 +45,7 @@ function logout(msg){
     fetch('/api/logout', {method:'POST', headers:{Authorization:'Bearer ' + auth.token}}).catch(()=>{});
     lsDel(cacheKey());
   }
+  document.querySelectorAll('.modal').forEach(m=>{ if (m.close) m.close(); });
   auth = null; lsDel(AUTH_KEY);
   state = emptyPlan();
   showAuth('loginForm', typeof msg === 'string' ? msg : '');
@@ -159,7 +160,27 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 
 /* Cookies */
-const cookieDlg = document.getElementById('cookieDlg');
+/* ===== Pop-up forms =====
+   A plain overlay rather than the browser's <dialog>, which some browsers
+   open invisibly so the page looks frozen. Esc or Cancel closes it. */
+function makeModal(el){
+  el.showModal = () => {
+    el.hidden = false; document.body.classList.add('modal-open');
+    const first = el.querySelector('input, select, textarea');
+    if (first) setTimeout(()=>first.focus(), 0);
+  };
+  el.close = () => {
+    el.hidden = true;
+    if (!document.querySelector('.modal:not([hidden])')) document.body.classList.remove('modal-open');
+  };
+  Object.defineProperty(el, 'open', {get: () => !el.hidden});
+  return el;
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal:not([hidden])').forEach(m=>m.close());
+});
+
+const cookieDlg = makeModal(document.getElementById('cookieDlg'));
 function openCookie(id){
   editingCookie = id||null;
   const f = cookieDlg.querySelector('form'); f.reset();
@@ -190,7 +211,7 @@ function deleteCookie(id){
 }
 
 /* Recipients */
-const recipientDlg = document.getElementById('recipientDlg');
+const recipientDlg = makeModal(document.getElementById('recipientDlg'));
 function openRecipient(id){
   editingRecipient = id||null;
   const f = recipientDlg.querySelector('form'); f.reset();
