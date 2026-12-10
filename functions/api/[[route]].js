@@ -1,5 +1,4 @@
-// Cookie Box Planner (Cloudflare Worker)
-// Serves the website from /public, and handles the API below.
+// Cookie Box Planner API (Cloudflare Pages Function)
 //
 //   POST /api/signup   {email, password, code}  create an account, or reset its password
 //   POST /api/login    {email, password}        log in
@@ -7,9 +6,9 @@
 //   GET  /api/plan                              load your plan
 //   PUT  /api/plan     {cookies, recipients}    save your plan
 //
-// Needs:
-//   - a KV namespace binding named PLANS (set in wrangler.jsonc)
-//   - a secret named SIGNUP_CODE (set in the Cloudflare dashboard): the access code
+// Needs, in the Cloudflare Pages project settings:
+//   - a KV namespace binding named PLANS
+//   - an environment variable (secret) named SIGNUP_CODE: the access code
 //     anyone must enter to create an account or reset a password.
 //
 // KV keys:  user:<email> -> {id, email, salt, hash}
@@ -121,7 +120,7 @@ async function plan(request, env) {
   return json(405, { error: "Method not allowed" });
 }
 
-async function handleApi({ request, env, params }) {
+export async function onRequest({ request, env, params }) {
   if (!env.PLANS) return json(503, { error: "Storage isn't connected yet: add a KV binding named PLANS in the Cloudflare settings." });
   const route = [].concat(params.route || []).join("/");
   try {
@@ -135,13 +134,3 @@ async function handleApi({ request, env, params }) {
     return json(500, { error: "Something went wrong on the server. Please try again." });
   }
 }
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
-      return handleApi({ request, env, params: { route: url.pathname.slice(5).split("/") } });
-    }
-    return env.ASSETS.fetch(request);
-  },
-};
