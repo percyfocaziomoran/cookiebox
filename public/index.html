@@ -19,21 +19,17 @@
       <label>Email</label><input name="email" type="email" autocomplete="username" required>
       <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
       <button class="btn" style="width:100%;margin-top:16px">Log in</button>
-      <button type="button" class="linkbtn" data-show="forgotForm">Forgot your password?</button>
+      <button type="button" class="linkbtn" data-show="setupForm">First time here, or forgot your password?</button>
     </form>
 
-    <form id="forgotForm" class="auth-form" hidden>
-      <p class="meta">Enter your email and we'll send you a link to reset your password.</p>
-      <label>Email</label><input name="email" type="email" required>
-      <button class="btn" style="width:100%;margin-top:16px">Send reset link</button>
-      <button type="button" class="linkbtn" data-show="loginForm">Back to log in</button>
-    </form>
-
-    <form id="setPasswordForm" class="auth-form" hidden>
-      <p class="meta" id="setPasswordIntro">Choose a password for your account.</p>
-      <label>New password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+    <form id="setupForm" class="auth-form" hidden>
+      <p class="meta">Create your account, or set a new password if you've forgotten yours. You'll need the access code you set up in Cloudflare.</p>
+      <label>Email</label><input name="email" type="email" autocomplete="username" required>
+      <label>Password</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
       <label>Confirm password</label><input name="confirm" type="password" autocomplete="new-password" minlength="8" required>
-      <button class="btn" style="width:100%;margin-top:16px">Save password</button>
+      <label>Access code</label><input name="code" type="password" autocomplete="off" required>
+      <button class="btn" style="width:100%;margin-top:16px">Save and log in</button>
+      <button type="button" class="linkbtn" data-show="loginForm">Back to log in</button>
     </form>
 
     <div id="authMsg" class="auth-msg" hidden></div>

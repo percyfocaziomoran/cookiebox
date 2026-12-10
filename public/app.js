@@ -1,17 +1,15 @@
 /* ===== Storage =====
-   Your plan is stored online (Netlify Blobs, via the /.netlify/functions/plan function),
-   tied to your Netlify Identity account. A copy is also cached in this browser so the
+   Your plan is stored online (Cloudflare KV, via the /api/plan function),
+   tied to your account. A copy is also cached in this browser so the
    page opens instantly and survives a brief loss of connection. */
 const LEGACY_KEY = 'cookieBoxPlanner.v1';          // where the plan lived before accounts
 const AUTH_KEY = 'cookieBoxPlanner.auth';
-const IDENTITY = '/.netlify/identity';
-const PLAN_API = '/.netlify/functions/plan';
 const emptyPlan = () => ({cookies:[], recipients:[]});
 const isPlan = d => d && Array.isArray(d.cookies) && Array.isArray(d.recipients);
 
 let state = emptyPlan();
 let editingCookie = null, editingRecipient = null;
-let auth = null;              // {access_token, refresh_token, expires_at, id, email}
+let auth = null;              // {token, id, email}
 const cacheKey = () => 'cookieBoxPlanner.cache.' + auth.id;
 
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
@@ -24,57 +22,38 @@ function save(){
   scheduleSync();
 }
 
-/* ===== Account (Netlify Identity) ===== */
-function decodeJwt(t){
-  const p = t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-  return JSON.parse(decodeURIComponent(atob(p).split('').map(c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join('')));
-}
-function setAuth(tok){
-  const claims = decodeJwt(tok.access_token);
-  auth = {
-    access_token: tok.access_token,
-    refresh_token: tok.refresh_token,
-    expires_at: Date.now() + (tok.expires_in || 3600) * 1000,
-    id: claims.sub,
-    email: claims.email
-  };
-  lsSet(AUTH_KEY, auth);
-}
-async function identity(path, {method='POST', body, form, token}={}){
-  const headers = {};
-  if (token) headers.Authorization = 'Bearer ' + token;
-  let payload;
-  if (form){ headers['Content-Type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams(form); }
-  else if (body){ headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
-  const r = await fetch(IDENTITY + path, {method, headers, body: payload});
-  const d = await r.json().catch(()=> ({}));
-  if (!r.ok){
-    if (r.status === 404) throw new Error("Accounts aren't switched on for this site yet. Enable Identity in your Netlify project settings.");
-    throw new Error(d.error_description || d.msg || d.error || 'Something went wrong. Please try again.');
-  }
+/* ===== Account ===== */
+async function api(path, {method='POST', body, withAuth=true}={}){
+  const headers = {'Content-Type':'application/json'};
+  if (withAuth && auth) headers.Authorization = 'Bearer ' + auth.token;
+  const r = await fetch('/api/' + path, {
+    method, headers,
+    body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body))
+  });
+  const d = await r.json().catch(()=> null);
+  if (r.status === 401 && withAuth && auth){ logout('Please log in again.'); throw new Error('Logged out'); }
+  if (!r.ok) throw new Error((d && d.error) || `Something went wrong (error ${r.status}). Please try again.`);
   return d;
 }
-async function getToken(){
-  if (!auth) throw new Error('Not logged in');
-  if (Date.now() > auth.expires_at - 60_000){
-    try { setAuth(await identity('/token', {form:{grant_type:'refresh_token', refresh_token:auth.refresh_token}})); }
-    catch(e){ logout('Your session expired. Please log in again.'); throw e; }
-  }
-  return auth.access_token;
+function setAuth(d){
+  auth = {token: d.token, id: d.id, email: d.email};
+  lsSet(AUTH_KEY, auth);
 }
 function logout(msg){
   clearTimeout(syncTimer); dirty = false;
-  if (auth) lsDel(cacheKey());
+  if (auth){
+    fetch('/api/logout', {method:'POST', headers:{Authorization:'Bearer ' + auth.token}}).catch(()=>{});
+    lsDel(cacheKey());
+  }
   auth = null; lsDel(AUTH_KEY);
   state = emptyPlan();
-  showAuth('loginForm', msg);
+  showAuth('loginForm', typeof msg === 'string' ? msg : '');
 }
 
 /* ----- Login screen ----- */
 const authScreen = document.getElementById('authScreen');
 const appEl = document.getElementById('app');
 const authMsg = document.getElementById('authMsg');
-let pendingSetPassword = null;   // 'invite' | 'recovery'
 
 function showAuth(formId, msg, isError){
   appEl.hidden = true; authScreen.hidden = false;
@@ -97,53 +76,19 @@ async function busy(form, fn){
 
 document.getElementById('loginForm').onsubmit = e => { e.preventDefault(); const f = e.target;
   busy(f, async ()=>{
-    setAuth(await identity('/token', {form:{grant_type:'password', username:f.email.value.trim(), password:f.password.value}}));
+    setAuth(await api('login', {withAuth:false, body:{email:f.email.value.trim(), password:f.password.value}}));
     f.reset(); await enterApp();
   });
 };
-document.getElementById('forgotForm').onsubmit = e => { e.preventDefault(); const f = e.target;
-  busy(f, async ()=>{
-    await identity('/recover', {body:{email:f.email.value.trim()}});
-    showAuth('loginForm', 'If that email has an account, a reset link is on its way. Check your inbox.');
-  });
-};
-document.getElementById('setPasswordForm').onsubmit = e => { e.preventDefault(); const f = e.target;
+document.getElementById('setupForm').onsubmit = e => { e.preventDefault(); const f = e.target;
   if (f.password.value !== f.confirm.value){ showMsg("Those passwords don't match.", true); return; }
   busy(f, async ()=>{
-    if (pendingSetPassword.type === 'invite'){
-      setAuth(await identity('/verify', {body:{type:'signup', token:pendingSetPassword.token, password:f.password.value}}));
-    } else {
-      await identity('/user', {method:'PUT', token: await getToken(), body:{password:f.password.value}});
-    }
-    pendingSetPassword = null; f.reset(); await enterApp();
+    setAuth(await api('signup', {withAuth:false, body:{
+      email:f.email.value.trim(), password:f.password.value, code:f.code.value.trim()
+    }}));
+    f.reset(); await enterApp();
   });
 };
-
-/* Links from Netlify's emails arrive as #invite_token=…, #recovery_token=… or #confirmation_token=… */
-async function handleEmailLink(){
-  const h = new URLSearchParams(location.hash.slice(1));
-  const invite = h.get('invite_token'), recovery = h.get('recovery_token'), confirm = h.get('confirmation_token');
-  if (!invite && !recovery && !confirm) return false;
-  history.replaceState(null, '', location.pathname + location.search);
-  try {
-    if (invite){
-      pendingSetPassword = {type:'invite', token:invite};
-      document.getElementById('setPasswordIntro').textContent = "Welcome! Choose a password to finish setting up your account.";
-      showAuth('setPasswordForm');
-    } else if (recovery){
-      setAuth(await identity('/verify', {body:{type:'recovery', token:recovery}}));
-      pendingSetPassword = {type:'recovery'};
-      document.getElementById('setPasswordIntro').textContent = 'Choose a new password.';
-      showAuth('setPasswordForm');
-    } else {
-      setAuth(await identity('/verify', {body:{type:'signup', token:confirm}}));
-      await enterApp();
-    }
-  } catch(e){
-    showAuth('loginForm', 'That link has expired or was already used. ' + e.message, true);
-  }
-  return true;
-}
 
 /* ===== Syncing with the server ===== */
 let syncTimer = null, syncing = false, dirty = false;
@@ -151,19 +96,12 @@ const syncEl = document.getElementById('syncStatus');
 function setSync(text, isError){ syncEl.textContent = text; syncEl.classList.toggle('error', !!isError); }
 
 async function planApi(method, body){
-  const r = await fetch(PLAN_API, {
-    method,
-    headers: {Authorization: 'Bearer ' + await getToken(), 'Content-Type':'application/json'},
-    body
-  });
-  if (r.status === 401){ logout('Please log in again.'); throw new Error('Logged out'); }
-  if (!r.ok) throw new Error('Server error ' + r.status);
-  return method === 'GET' ? r.json() : null;
+  return api('plan', {method, body});
 }
 function scheduleSync(){
   if (!auth) return;
   dirty = true; setSync('Saving…');
-  clearTimeout(syncTimer); syncTimer = setTimeout(pushPlan, 700);
+  clearTimeout(syncTimer); syncTimer = setTimeout(pushPlan, 1500);
 }
 async function pushPlan(){
   if (!auth) return;
@@ -376,12 +314,7 @@ function importData(e){
   });
 }
 
-window.addEventListener('hashchange', handleEmailLink);
-
 /* ===== Start up ===== */
-(async ()=>{
-  if (await handleEmailLink()) return;
-  const saved = lsGet(AUTH_KEY);
-  if (saved && saved.refresh_token && saved.id){ auth = saved; await enterApp(); }
-  else showAuth('loginForm');
-})();
+const saved = lsGet(AUTH_KEY);
+if (saved && saved.token && saved.id){ auth = saved; enterApp(); }
+else showAuth('loginForm');
