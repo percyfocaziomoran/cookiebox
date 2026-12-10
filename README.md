@@ -8,23 +8,22 @@ Hosted free on Cloudflare Pages, with your plan saved to your account so it's th
 ```
 public/                      the website (index.html, styles.css, app.js)
 functions/api/[[route]].js   accounts and saving (runs on Cloudflare)
-wrangler.toml                Cloudflare Pages settings: project name, output folder, storage
 ```
 
 ## Where the data lives
 
 Everything (accounts, login sessions and plans) is stored in the Cloudflare KV namespace
-`cookie-box-plans`, connected as `PLANS` in `wrangler.toml`.
+`cookie-box-plans`, connected to the Pages project as `PLANS`.
 Passwords are stored as salted PBKDF2 hashes, never as plain text.
 
 ## One-time setup on Cloudflare
 
 1. **Create a Pages project** (not a Worker): **Workers & Pages** → **Create** → choose the **Pages** option → **Import an existing Git repository** → pick this repo.
-   - Project name: `cookiebox` (must match `name` in `wrangler.toml`)
    - Framework preset: **None**, build command: *(empty)*, build output directory: `public`
-2. **Set an access code.** In the Pages project → **Settings → Variables and Secrets** → **Add**, type **Secret**, name `SIGNUP_CODE`, value: a code only you know. Never put it in the repo.
-3. **Redeploy** (Deployments → latest → **Retry deployment**) so the secret takes effect.
-4. Open the site → **First time here, or forgot your password?** → enter your email, a password and the access code.
+2. **Connect the storage.** In the Pages project → **Settings → Bindings** → **Add** → **KV namespace**. Variable name: `PLANS`. Namespace: `cookie-box-plans`.
+3. **Set an access code.** In the Pages project → **Settings → Variables and Secrets** → **Add**, type **Secret**, name `SIGNUP_CODE`, value: a code only you know. Never put it in the repo.
+4. **Redeploy** (Deployments → latest → **Retry deployment**) so the settings take effect.
+5. Open the site → **First time here, or forgot your password?** → enter your email, a password and the access code.
 
 **Forgot your password?** Use the same "First time here" form with your email, a new password and the access code. Your plan stays as it is.
 
